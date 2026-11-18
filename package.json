@@ -1,0 +1,26 @@
+{
+  "name": "rag-text-to-sql",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "ingesta": "tsx src/ingesta.ts",
+    "pregunta": "tsx src/pregunta.ts",
+    "prueba-local": "tsx src/prueba-local.ts",
+    "servidor": "tsx src/servidor.ts",
+    "dev": "tsx watch src/servidor.ts",
+    "dev:web": "npm --prefix web run dev",
+    "build": "npm --prefix web install && npm --prefix web run build",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.10.0",
+    "@huggingface/transformers": "^4.3.2",
+    "@supabase/supabase-js": "^2.119.0",
+    "dotenv": "^18.0.10"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}

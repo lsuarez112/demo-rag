@@ -1,0 +1,41 @@
+# Para el KVM. Basado en demo-template/ del repo infraHostinger.
+# No publica puertos: el tráfico entra por el Traefik compartido (/srv/infra),
+# que lee estas etiquetas. En .env: DEMO_SLUG=rag y APP_PORT=3000.
+# En tu PC no hace falta Docker: npm run servidor.
+services:
+  app:
+    build:
+      context: .
+      args:
+        BASE_PATH: /demos/${DEMO_SLUG:?Falta DEMO_SLUG en .env}/
+    restart: unless-stopped
+    env_file: .env # claves: SOLO en el servidor, nunca en git
+    networks: [proxy]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 1g # Node + el modelo de embeddings en memoria
+    cpus: 1.0
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s # cargar el modelo tarda unos segundos
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=proxy
+      # Prioridad ALTA: tiene que ganarle al panel (/demos, prioridad 10)
+      - traefik.http.routers.${DEMO_SLUG}.rule=Host(`lsuarez-tools.com`) && (Path(`/demos/${DEMO_SLUG}`) || PathPrefix(`/demos/${DEMO_SLUG}/`))
+      - traefik.http.routers.${DEMO_SLUG}.priority=100
+      - traefik.http.routers.${DEMO_SLUG}.entrypoints=websecure
+      - traefik.http.routers.${DEMO_SLUG}.tls.certresolver=le
+      # Sacar prefijo -> rate limit. Sin demo-auth: la app pide su propia clave (DEMO_TOKEN).
+      - traefik.http.routers.${DEMO_SLUG}.middlewares=${DEMO_SLUG}-strip,demo-ratelimit@file
+      - traefik.http.middlewares.${DEMO_SLUG}-strip.stripprefix.prefixes=/demos/${DEMO_SLUG}
+      - traefik.http.services.${DEMO_SLUG}.loadbalancer.server.port=${APP_PORT:-3000}
+
+networks:
+  proxy:
+    external: true

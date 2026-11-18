@@ -1,0 +1,32 @@
+# Entrada única del KVM. Va en su propio repo (por ejemplo /opt/infra) y se
+# levanta una sola vez. Cada herramienta vive en su repo, se une a la red
+# "proxy" y declara su dominio con etiquetas; acá no se toca nada al sumar una.
+services:
+  traefik:
+    image: traefik:v3.6
+    restart: unless-stopped
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --providers.docker.network=proxy
+      - --entrypoints.web.address=:80
+      - --entrypoints.web.http.redirections.entrypoint.to=websecure
+      - --entrypoints.web.http.redirections.entrypoint.scheme=https
+      - --entrypoints.websecure.address=:443
+      - --certificatesresolvers.le.acme.email=${ACME_EMAIL:?Falta ACME_EMAIL en .env}
+      - --certificatesresolvers.le.acme.storage=/letsencrypt/acme.json
+      - --certificatesresolvers.le.acme.httpchallenge.entrypoint=web
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - letsencrypt:/letsencrypt
+    networks: [proxy]
+
+volumes:
+  letsencrypt:
+
+networks:
+  proxy:
+    name: proxy
